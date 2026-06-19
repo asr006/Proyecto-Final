@@ -1,71 +1,389 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <title>Prueba de Chat Go</title>
-    <style>
-        body { font-family: Arial, sans-serif; background-color: #f4f4f4; padding: 20px; }
-        #chat { background: white; width: 400px; height: 300px; border: 1px solid #ccc; overflow-y: scroll; padding: 10px; margin-bottom: 10px; }
-        .mensaje { padding: 5px; border-bottom: 1px solid #eee; }
-        .emisor { font-weight: bold; color: #2c3e50; }
-    </style>
+<meta charset="UTF-8">
+<title>Proyecto Integrador Chat</title>
+
+<style>
+
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg,#1e3c72,#2a5298);
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    padding:20px;
+}
+
+#loginBox,
+#chatBox{
+    background:white;
+    width:100%;
+    max-width:700px;
+    padding:30px;
+    border-radius:20px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.25);
+}
+
+#chatBox{
+    display:none;
+}
+
+h2{
+    text-align:center;
+    margin-bottom:20px;
+    color:#1e3c72;
+}
+
+h3{
+    margin-top:20px;
+    margin-bottom:10px;
+    color:#2a5298;
+}
+
+input{
+    width:100%;
+    padding:12px;
+    margin-top:8px;
+    margin-bottom:8px;
+    border:1px solid #ccc;
+    border-radius:10px;
+    font-size:15px;
+}
+
+input:focus{
+    outline:none;
+    border-color:#2a5298;
+    box-shadow:0 0 5px rgba(42,82,152,.4);
+}
+
+button{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border:none;
+    border-radius:10px;
+    background:#2a5298;
+    color:white;
+    font-size:15px;
+    cursor:pointer;
+    transition:.3s;
+}
+
+button:hover{
+    background:#1e3c72;
+}
+
+hr{
+    margin:25px 0;
+}
+
+#chat{
+    height:350px;
+    overflow-y:auto;
+    border:1px solid #ddd;
+    border-radius:10px;
+    padding:15px;
+    margin-bottom:15px;
+    background:#f8f9fa;
+}
+
+.mensaje{
+    background:#eef3ff;
+    padding:10px;
+    border-radius:10px;
+    margin-bottom:10px;
+}
+
+.emisor{
+    font-weight:bold;
+    color:#1e3c72;
+}
+
+#texto{
+    width:100%;
+}
+
+#error{
+    color:#d63031;
+    font-weight:bold;
+    margin-top:10px;
+    text-align:center;
+}
+
+#mensajeSistema{
+    color:#27ae60;
+    font-weight:bold;
+    margin-top:10px;
+    text-align:center;
+}
+
+</style>
+
 </head>
 <body>
 
+<div id="loginBox">
+
+    <h2>Iniciar Sesión</h2>
+
+    <input type="text" id="nickname" placeholder="Nickname">
+    <br>
+
+    <input type="password" id="password" placeholder="Contraseña">
+    <br>
+
+    <button onclick="login()">Ingresar</button>
+    <hr>
+
+<h3>Registrarse</h3>
+
+<input type="text" id="nombre_reg" placeholder="Nombre"><br>
+<input type="text" id="apellido_reg" placeholder="Apellido"><br>
+<input type="date" id="fecha_reg"><br>
+<input type="email" id="correo_reg" placeholder="Correo"><br>
+<input type="text" id="nickname_reg" placeholder="Nickname"><br>
+<input type="password" id="password_reg" placeholder="Contraseña"><br>
+
+<button onclick="registrar()">Registrarse</button>
+
+<hr>
+
+<h3>Cambiar contraseña</h3>
+
+<input type="text" id="nickname_change" placeholder="Nickname"><br>
+<input type="password" id="password_actual" placeholder="Contraseña actual"><br>
+<input type="password" id="password_nueva" placeholder="Nueva contraseña"><br>
+
+<button onclick="cambiarPassword()">Cambiar contraseña</button>
+
+<div id="mensajeSistema"></div>
+
+    <div id="error"></div>
+
+</div>
+
+<div id="chatBox">
+
     <h2>Sala de Chat General</h2>
-    
+
     <div id="chat"></div>
 
-    <input type="text" id="nombre" placeholder="Tu nombre" value="Usuario de prueba">
-    <input type="text" id="texto" placeholder="Escribe un mensaje..." style="width: 200px;">
+    <input type="text" id="texto" placeholder="Escribe un mensaje..." style="width:300px;">
+
     <button onclick="enviarMensaje()">Enviar</button>
 
-    <script>
-        // 1. Nos conectamos al "túnel" de tu servidor Go
-        const socket = new WebSocket("ws://localhost:8080/ws");
-        const cajaChat = document.getElementById("chat");
-        const inputTexto = document.getElementById("texto");
-        const inputNombre = document.getElementById("nombre");
+</div>
 
-        // 2. ¿Qué pasa cuando el servidor nos empuja un mensaje?
-        socket.onmessage = function(evento) {
-            // Convertimos el texto que llegó en un objeto manejable
-            const mensajeRecibido = JSON.parse(evento.data);
-            
-            // Lo pintamos en la pantalla
-            const div = document.createElement("div");
-            div.className = "mensaje";
-            div.innerHTML = `<span class="emisor">${mensajeRecibido.emisor}:</span> ${mensajeRecibido.contenido}`;
-            cajaChat.appendChild(div);
-            
-            // Hacemos scroll automático hacia abajo
-            cajaChat.scrollTop = cajaChat.scrollHeight;
-        };
+<script>
 
-        // 3. ¿Qué pasa cuando le damos al botón "Enviar"?
-        function enviarMensaje() {
-            if (inputTexto.value.trim() === "") return;
+let socket = null;
+let usuarioActual = "";
 
-            // Armamos el paquete exactamente con la estructura de tu struct "Mensaje" en Go
-            const nuevoMensaje = {
-                id: Math.floor(Math.random() * 1000), // ID simulado
-                emisor: inputNombre.value,
-                receptor: "Todos",
-                contenido: inputTexto.value,
-                fecha: new Date().toISOString()
-            };
+async function login(){
 
-            // Convertimos el paquete a JSON y lo disparamos por el WebSocket
-            socket.send(JSON.stringify(nuevoMensaje));
-            
-            // Limpiamos la caja de texto
-            inputTexto.value = "";
+    const nickname =
+        document.getElementById("nickname").value;
+
+    const password =
+        document.getElementById("password").value;
+
+    const respuesta = await fetch(
+        "http://localhost:8000/login",
+        {
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json"
+            },
+            body:JSON.stringify({
+                nickname:nickname,
+                password:password
+            })
         }
+    );
 
-        // Para que también se envíe al presionar "Enter"
-        inputTexto.addEventListener("keypress", function(evento) {
-            if (evento.key === "Enter") enviarMensaje();
-        });
-    </script>
+    const datos = await respuesta.json();
+
+    if(datos.mensaje === "Login correcto"){
+
+        usuarioActual = nickname;
+
+        document.getElementById("loginBox").style.display="none";
+        document.getElementById("chatBox").style.display="block";
+
+        conectarChat();
+
+    }else{
+
+        document.getElementById("error").innerText =
+            datos.mensaje;
+    }
+}
+
+async function registrar(){
+
+    const respuesta = await fetch(
+        "http://localhost:8000/registro",
+        {
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json"
+            },
+            body:JSON.stringify({
+                nombre: document.getElementById("nombre_reg").value,
+                apellido: document.getElementById("apellido_reg").value,
+                fecha_nacimiento: document.getElementById("fecha_reg").value,
+                correo: document.getElementById("correo_reg").value,
+                nickname: document.getElementById("nickname_reg").value,
+                password: document.getElementById("password_reg").value
+            })
+        }
+    );
+
+    const datos = await respuesta.json();
+
+    document.getElementById("mensajeSistema").innerText =
+        datos.mensaje;
+}
+
+async function cambiarPassword(){
+
+    const respuesta = await fetch(
+        "http://localhost:8000/cambiar-password",
+        {
+            method:"PUT",
+            headers:{
+                "Content-Type":"application/json"
+            },
+            body:JSON.stringify({
+                nickname:
+                    document.getElementById("nickname_change").value,
+
+                password_actual:
+                    document.getElementById("password_actual").value,
+
+                password_nueva:
+                    document.getElementById("password_nueva").value
+            })
+        }
+    );
+
+    const datos = await respuesta.json();
+
+    document.getElementById("mensajeSistema").innerText =
+        datos.mensaje;
+}
+
+function conectarChat(){
+
+    socket = new WebSocket(
+    "ws://localhost:8080/ws?nickname=" + usuarioActual
+);
+  socket.onerror = function() {
+    alert("Este usuario ya tiene una sesión activa.");
+    
+    document.getElementById("chatBox").style.display = "none";
+    document.getElementById("loginBox").style.display = "block";
+} 
+  socket.onclose = function(evento){
+
+    if(evento.code !== 1000){
+        alert("Conexión rechazada o cerrada por el servidor");
+    }
+
+}
+    socket.onmessage = function(evento){
+
+        const mensajeRecibido =
+            JSON.parse(evento.data);
+
+        const div =
+            document.createElement("div");
+
+        div.className="mensaje";
+
+        if(mensajeRecibido.emisor === "SISTEMA"){
+
+    div.style.background = "#fff3cd";
+    div.style.padding = "10px";
+    div.style.borderRadius = "10px";
+    div.style.marginBottom = "10px";
+
+    div.innerHTML =
+        "<strong>SISTEMA:</strong> "
+        + mensajeRecibido.contenido;
+
+}else{
+
+    div.innerHTML =
+        "<span class='emisor'>"
+        + mensajeRecibido.emisor +
+        ":</span> "
+        + mensajeRecibido.contenido;
+}
+        document
+            .getElementById("chat")
+            .appendChild(div);
+
+        document
+            .getElementById("chat")
+            .scrollTop =
+            document
+            .getElementById("chat")
+            .scrollHeight;
+    };
+}
+
+function enviarMensaje(){
+
+    const texto =
+        document.getElementById("texto");
+
+    if(texto.value.trim()==="")
+        return;
+
+    const mensaje = {
+
+        id: Math.floor(
+            Math.random()*10000
+        ),
+
+        emisor: usuarioActual,
+
+        receptor: "Todos",
+
+        contenido: texto.value,
+
+        fecha: new Date().toISOString()
+    };
+
+    socket.send(
+        JSON.stringify(mensaje)
+    );
+
+    texto.value="";
+}
+
+document
+.getElementById("texto")
+.addEventListener(
+    "keypress",
+    function(e){
+
+        if(e.key==="Enter"){
+            enviarMensaje();
+        }
+    }
+);
+
+</script>
+
 </body>
 </html>

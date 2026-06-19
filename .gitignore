@@ -1,4 +1,12 @@
+.env
+usuarios.db
+
 __pycache__/
 *.pyc
-*.db
-.env
+
+node_modules/
+
+.vscode/
+
+dist/
+build/
